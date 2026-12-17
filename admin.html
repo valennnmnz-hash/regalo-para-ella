@@ -1,0 +1,77 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Panel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f6f1ef;color:#3a1d28}
+header{position:sticky;top:0;background:#7a2e45;color:#fff;padding:10px 14px;z-index:5}header b{margin-right:10px}#st{font-size:.8rem;opacity:.85}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}nav button{white-space:nowrap;border:0;border-radius:99px;padding:7px 12px;background:#ffffff30;color:#fff;cursor:pointer}nav button.on{background:#fff;color:#7a2e45}
+main{max-width:720px;margin:0 auto;padding:16px}.card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 4px #0001;position:relative}
+label{display:block;font-size:.85rem;font-weight:600;margin:10px 0}input,textarea,select{display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #ccb;border-radius:8px;font:inherit}input[type=color]{height:40px;padding:2px}
+.btn,.btn2{border:0;border-radius:99px;padding:10px 18px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}.btn{background:#7a2e45;color:#fff}.btn2{background:#e9dcd9;color:#7a2e45}
+.ops{position:absolute;right:10px;top:8px}.ops button{border:0;background:#eee;border-radius:6px;margin-left:4px;cursor:pointer;padding:4px 8px}.th{height:70px;border-radius:6px;margin-top:6px}
+.sum{display:flex;flex-direction:column;background:#faf5f3;border-radius:8px;padding:8px;margin:6px 0}small{color:#777}code{word-break:break-all;background:#eee;padding:6px;display:block;border-radius:6px}
+</style></head><body><div id="app"></div><script src="config.js"></script><script>
+const C=CFG,$=s=>document.querySelector(s);let D={},S={},T=localStorage.adm,cur=0;
+const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9),st=t=>{const e=$('#st');if(e)e.textContent=t};
+const get=p=>p.split('.').reduce((o,k)=>o?.[k],D);
+function set(p,v){const a=p.split('.');let o=D;a.slice(0,-1).forEach((k,i)=>{o=o[k]??=(isNaN(a[i+1])?{}:[])});o[a.at(-1)]=v;save()}
+async function tokenReq(body,grant){const r=await fetch(C.URL+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:C.KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('auth');const j=await r.json();T=j.access_token;localStorage.adm=T;localStorage.admr=j.refresh_token}
+const refresh=()=>tokenReq({refresh_token:localStorage.admr},'refresh_token');
+async function api(m,p,b,retry){const r=await fetch(C.URL+p,{method:m,headers:{apikey:C.KEY,Authorization:'Bearer '+T,'Content-Type':'application/json',Prefer:'return=representation'},body:b&&JSON.stringify(b)});
+ if(r.status==401&&!retry){await refresh();return api(m,p,b,1)}if(!r.ok)throw Error(await r.text());const t=await r.text();return t?JSON.parse(t):null}
+let tm;function save(){st('Guardando...');clearTimeout(tm);tm=setTimeout(flush,700)}
+async function flush(){try{await api('PATCH','/rest/v1/site?id=eq.1',{draft:D,updated_at:new Date().toISOString()});st('Borrador guardado ✓')}catch(e){st('⚠ No se pudo guardar')}}
+function login(msg){$('#app').innerHTML=`<main><div class="card"><h2>Panel de administración</h2><p>${msg||''}</p><label>Email<input id="em" type="email"></label><label>Contraseña<input id="pw" type="password"></label><button class="btn" id="go">Entrar</button></div></main>`;
+ $('#go').onclick=async()=>{try{await tokenReq({email:$('#em').value,password:$('#pw').value},'password');boot()}catch(e){login('Email o contraseña incorrectos.')}}}
+async function boot(){try{const r=await api('GET','/rest/v1/site?id=eq.1');if(!r.length)return login('Este usuario no es administrador (ver README, paso 3).');S=r[0];D=S.draft||{};render()}catch(e){login('Iniciá sesión.')}}
+setInterval(()=>localStorage.admr&&refresh().catch(()=>{}),45*60*1000);
+const Q=[['text','Pregunta'],['opts','Opciones (una por línea)','ta',5]];
+const SEC=[
+['Configuración general',[['obj','cfg',[['title','Título de la pestaña del navegador'],['accent','Color principal','color']]]]],
+['Pantalla de bienvenida',[['obj','welcome',[['title','Título'],['sub','Frase pequeña'],['button','Texto del botón']]]]],
+['Regalo 1: Cuestionario',[['list','q1',[['text','Pregunta'],['type','Tipo de respuesta','sel',['choice:Opciones para elegir','text:Respuesta escrita']],['opts','Opciones (una por línea; ignorar si es escrita)','ta',4]]]]],
+['Regalo 2: Video',[['obj','video',[['url','Video (MP4 recomendado, hasta 50 MB)','video']]]]],
+['Regalo 3: Galería',[['list','gallery',[['url','Foto','img'],['date','Fecha'],['desc','Descripción o anécdota','ta',3]]]]],
+['Regalo 4: Carta',[['obj','letter',[['title','Título'],['body','Carta','ta',14],['photo','Foto (opcional)','img']]]]],
+['Regalo 5: ¿Qué preferís?',[['list','q5',Q]]],
+['Regalo 6: ¿Cuánto sabés de mí?',[['obj','q6',[['min','Porcentaje mínimo para ganar (ej. 70)','n'],['coupon.title','Cupón: nombre del premio'],['coupon.desc','Cupón: descripción','ta',2],['coupon.color','Cupón: color del borde','color']]],['list','q6.items',[...Q,['ok','Número de la opción correcta (1, 2, 3...)','n']]]]],
+['Regalo 7: Ruleta',[['list','roulette.items',[['name','Nombre'],['desc','Descripción','ta',2],['kind','Tipo','sel',['actividad:Actividad','premio:Premio material']],['color','Color del gajo','color']]],['reset']]],
+['Música',[['list','music',[['name','Nombre de la canción'],['url','Archivo de audio (MP3)','audio']]]]],
+['Respuestas recibidas'],['Publicación y guardado']];
+function fld(p,[k,l,t,x]){const id=p+'.'+k,v=get(id)??'';
+ if(t=='ta')return `<label>${l}<textarea data-p="${id}" rows="${x||3}">${E(v)}</textarea></label>`;
+ if(t=='sel')return `<label>${l}<select data-p="${id}">${x.map(s=>{const[a,b]=s.split(':');return `<option value="${a}" ${v==a?'selected':''}>${b}</option>`}).join('')}</select></label>`;
+ if(t=='n')return `<label>${l}<input type="number" data-p="${id}" value="${E(v)}"></label>`;
+ if(t=='color')return `<label>${l}<input type="color" data-p="${id}" value="${v||'#c46a7d'}"></label>`;
+ if(t=='img'||t=='video'||t=='audio')return `<label>${l}<input type="file" accept="${t}/*" data-f="${id}">${v?(t=='img'?`<img class="th" src="${E(v)}">`:'<small>✓ archivo cargado</small>')+` <button class="btn2" data-a="clr" data-p="${id}">Quitar</button>`:''}</label>`;
+ return `<label>${l}<input data-p="${id}" value="${E(v)}"></label>`}
+function blk([ty,p,f]){if(ty=='obj')return `<div class="card">${f.map(x=>fld(p,x)).join('')}</div>`;
+ if(ty=='reset')return `<button class="btn2" data-a="reset">Restablecer la ruleta (vuelven todas las opciones)</button>`;
+ const L=get(p)||[],b=(a,i,t)=>`<button data-a="${a}" data-p="${p}" data-i="${i}">${t}</button>`;
+ return L.map((it,i)=>`<div class="card"><b>#${i+1}</b><span class="ops">${b('up',i,'↑')}${b('dn',i,'↓')}${b('del',i,'🗑')}</span>${f.map(x=>fld(p+'.'+i,x)).join('')}</div>`).join('')+`<button class="btn" data-a="add" data-p="${p}">+ Agregar</button>`}
+function render(){$('#app').innerHTML=`<header><b>Panel ♡</b><span id="st"></span><nav>${SEC.map((s,i)=>`<button class="${i==cur?'on':''}" data-t="${i}">${s[0]}</button>`).join('')}</nav></header><main id="b"></main>`;
+ const s=SEC[cur];if(s[1])$('#b').innerHTML=s[1].map(blk).join('');else if(cur==SEC.length-2)resp();else pub()}
+async function resp(){$('#b').innerHTML='Cargando...';const[R,Z]=await Promise.all([api('GET','/rest/v1/responses?order=created_at.desc'),api('GET','/rest/v1/roulette_state?id=eq.1')]);window.R=R;
+ const G={g1:'Regalo 1: Cuestionario',g5:'Regalo 5: ¿Qué preferís?',g6:'Regalo 6: ¿Cuánto sabés de mí?'},fd=d=>new Date(d).toLocaleString('es-AR');
+ $('#b').innerHTML=`<button class="btn" data-a="dl">Descargar (JSON)</button><button class="btn2" data-a="csv">Descargar (CSV)</button><h3>Ruleta: lo que ya salió</h3>${(Z[0]?.history||[]).map(h=>`<div class="sum">${E(h.name)}<small>${fd(h.at)}</small></div>`).join('')||'<p>Todavía no giró.</p>'}<h3>Respuestas</h3>`+(R.map(x=>`<div class="card"><b>${G[x.gift]}</b> · <small>${fd(x.created_at)}</small>${x.payload.percent!=null?`<p><b>${x.payload.correct}/${x.payload.total} (${x.payload.percent}%)</b> ${x.payload.won?'· ganó el cupón':'· no llegó al mínimo'}</p>`:''}${(x.payload.answers||[]).map(a=>`<div class="sum"><b>${E(a.q)}</b>${E(a.a)}${a.hit===false?`<small>Correcta: ${E(a.ok)}</small>`:''}</div>`).join('')}</div>`).join('')||'<p>Todavía no hay respuestas.</p>')}
+function pub(){const link=new URL('./',location).href+'?k='+S.access_token;
+ $('#b').innerHTML=`<div class="card"><p>Los cambios se guardan solos como <b>borrador</b>. Ella solo ve lo que publicás.</p><button class="btn2" data-a="prev">Previsualizar (borrador)</button><button class="btn" data-a="pub">PUBLICAR</button><p id="pm">${S.published_at?'Última publicación: '+new Date(S.published_at).toLocaleString('es-AR'):'Todavía no publicaste.'}</p></div><div class="card"><b>Enlace privado para ella</b><code>${E(link)}</code><small>Funciona recién después de publicar.</small></div>`}
+const dl=(n,t,m)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()};
+document.addEventListener('input',e=>{const p=e.target.dataset.p;if(p)set(p,e.target.value)});
+document.addEventListener('change',async e=>{const f=e.target.dataset.f,file=e.target.files?.[0];if(!f||!file)return;st('Subiendo archivo...');
+ const path=uid()+uid()+'.'+file.name.split('.').pop().toLowerCase();
+ try{let r=await fetch(C.URL+'/storage/v1/object/media/'+path,{method:'POST',headers:{apikey:C.KEY,Authorization:'Bearer '+T,'Content-Type':file.type},body:file});if(r.status==401){await refresh();r=await fetch(C.URL+'/storage/v1/object/media/'+path,{method:'POST',headers:{apikey:C.KEY,Authorization:'Bearer '+T,'Content-Type':file.type},body:file})}
+  if(!r.ok)throw 0;set(f,C.URL+'/storage/v1/object/public/media/'+path);render()}catch(x){st('⚠ Error al subir (¿pesa más de 50 MB?)')}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const{t,a,p,i}=b.dataset;
+ if(t!=null){cur=+t;return render()}
+ if(a=='add'){let L=get(p);if(!L){set(p,[]);L=get(p)}L.push({id:uid()});save();render()}
+ if(a=='del'&&confirm('¿Eliminar este elemento?')){get(p).splice(+i,1);save();render()}
+ if(a=='up'&&+i>0){const L=get(p);[L[i-1],L[i]]=[L[i],L[i-1]];save();render()}
+ if(a=='dn'){const L=get(p);if(+i<L.length-1){[L[+i+1],L[i]]=[L[i],L[+i+1]];save();render()}}
+ if(a=='clr'){set(p,'');render()}
+ if(a=='reset'&&confirm('¿Restablecer la ruleta? Se borra lo que ya salió.')){await api('PATCH','/rest/v1/roulette_state?id=eq.1',{used:[],history:[]});st('Ruleta restablecida ✓')}
+ if(a=='prev'){await flush();window.open('index.html?preview=1')}
+ if(a=='pub'&&confirm('¿Publicar? Ella verá estos cambios.')){try{clearTimeout(tm);await flush();const r=await api('PATCH','/rest/v1/site?id=eq.1',{published:D,published_at:new Date().toISOString()});S=r[0];pub();$('#pm').textContent='¡Publicado! ✓'}catch(x){alert('No se pudo publicar')}}
+ if(a=='dl')dl('respuestas.json',JSON.stringify(R,null,2),'application/json');
+ if(a=='csv'){const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';dl('respuestas.csv','\ufeffregalo,fecha,pregunta,respuesta\n'+R.flatMap(x=>(x.payload.answers||[]).map(y=>[x.gift,x.created_at,y.q,y.a].map(q).join(','))).join('\n'),'text/csv')}});
+boot();
+</script></body></html>
